@@ -8,7 +8,6 @@ from PIL import Image, ImageDraw
 
 app = FastAPI(
     title="Mini-IPFS Uploader",
-    description="Сервис-генератор PNG-картинок для загрузки в ipfs-node",
     version="1.0.0",
 )
 
@@ -16,7 +15,6 @@ IPFS_NODE_URL = os.getenv("IPFS_NODE_URL", "http://node1:8000")
 
 
 def generate_image_bytes(width: int = 256, height: int = 256) -> bytes:
-    """Генерирует случайную картинку в формате PNG."""
     bg_color = (
         random.randint(0, 255),
         random.randint(0, 255),

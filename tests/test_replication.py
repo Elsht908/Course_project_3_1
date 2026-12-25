@@ -27,7 +27,6 @@ def main():
         wait_for_node(NODE1_URL)
         wait_for_node(NODE2_URL)
 
-        # 1. Загружаем файл на ноду 1 (он сразу реплицируется на ноду 2)
         resp = requests.put(
             f"{NODE1_URL}/files",
             files={"file": ("sample.bin", payload, "application/octet-stream")},
@@ -37,11 +36,9 @@ def main():
         cid = resp.json()["cid"]
         print(f"[1/3] Файл загружен на node1, CID: {cid}")
 
-        # 2. Останавливаем node1
         subprocess.run(["docker", "stop", "ipfs-node1"], check=True)
         print("[2/3] Контейнер ipfs-node1 остановлен")
 
-        # 3. Скачиваем файл с node2
         resp2 = requests.get(f"{NODE2_URL}/files/{cid}", timeout=10)
         resp2.raise_for_status()
         assert resp2.content == payload, "Содержимое файла не совпало!"

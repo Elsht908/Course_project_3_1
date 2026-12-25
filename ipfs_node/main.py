@@ -16,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Mini-IPFS Node",
-    description="Узел упрощённого IPFS-хранилища с HTTP-репликацией",
     version="1.0.0",
 )
 
@@ -25,7 +24,6 @@ IPFS_PEER: Optional[str] = os.getenv("IPFS_PEER")
 
 
 class LocalStorage:
-    """Простое файловое хранилище блоков и манифестов на диске."""
 
     def __init__(self, base_dir: str):
         self.blocks_dir = os.path.join(base_dir, "blocks")
@@ -62,7 +60,6 @@ storage = LocalStorage(STORAGE_DIR)
 
 
 def fetch_from_peer(endpoint: str) -> Optional[bytes]:
-    """Запрашивает блок или манифест у соседней ноды по HTTP."""
     if not IPFS_PEER:
         return None
 
@@ -82,7 +79,6 @@ def fetch_from_peer(endpoint: str) -> Optional[bytes]:
 
 
 def replicate_to_peer(filename: str, content: bytes, expected_cid: str) -> bool:
-    """Отправляет загруженный файл напарнику, чтобы он сразу сохранил копию."""
     if not IPFS_PEER:
         return False
 
@@ -103,7 +99,7 @@ def replicate_to_peer(filename: str, content: bytes, expected_cid: str) -> bool:
     return False
 
 
-@app.put("/files", summary="Загрузить файл, порезать на чанки и вернуть CID манифеста")
+@app.put("/files")
 def upload_file(
     file: UploadFile = File(...),
     x_replication: str = Header(default=""),
@@ -144,7 +140,7 @@ def upload_file(
     }
 
 
-@app.get("/manifests/{cid}", summary="Получить манифест (JSON со списком чанков)")
+@app.get("/manifests/{cid}")
 def get_manifest(
     cid: str,
     x_peer_request: str = Header(default=""),
@@ -161,7 +157,7 @@ def get_manifest(
     return json.loads(data.decode("utf-8"))
 
 
-@app.get("/blocks/{cid}", summary="Отдать один блок (чанк) по CID")
+@app.get("/blocks/{cid}")
 def get_block(
     cid: str,
     x_peer_request: str = Header(default=""),
@@ -178,7 +174,7 @@ def get_block(
     return Response(content=data, media_type="application/octet-stream")
 
 
-@app.get("/files/{cid}", summary="Скачать и собрать файл по CID манифеста")
+@app.get("/files/{cid}")
 def download_file(cid: str):
     manifest_bytes = storage.load_manifest(cid)
     if manifest_bytes is None:
