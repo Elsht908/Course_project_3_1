@@ -8,23 +8,16 @@ from fastapi import FastAPI, File, Header, HTTPException, Response, UploadFile
 
 from core import assemble_file, build_manifest, compute_cid, split_into_chunks
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
-app = FastAPI(
-    title="Mini-IPFS Node",
-    version="1.0.0",
-)
+app = FastAPI(title="Mini-IPFS Node", version="1.0.0")
 
 STORAGE_DIR = os.getenv("STORAGE_DIR", "/data")
 IPFS_PEER: Optional[str] = os.getenv("IPFS_PEER")
 
 
 class LocalStorage:
-
     def __init__(self, base_dir: str):
         self.blocks_dir = os.path.join(base_dir, "blocks")
         self.manifests_dir = os.path.join(base_dir, "manifests")
@@ -32,8 +25,7 @@ class LocalStorage:
         os.makedirs(self.manifests_dir, exist_ok=True)
 
     def save_block(self, cid: str, data: bytes) -> None:
-        path = os.path.join(self.blocks_dir, cid)
-        with open(path, "wb") as f:
+        with open(os.path.join(self.blocks_dir, cid), "wb") as f:
             f.write(data)
 
     def load_block(self, cid: str) -> Optional[bytes]:
@@ -44,8 +36,7 @@ class LocalStorage:
             return f.read()
 
     def save_manifest(self, cid: str, data: bytes) -> None:
-        path = os.path.join(self.manifests_dir, cid)
-        with open(path, "wb") as f:
+        with open(os.path.join(self.manifests_dir, cid), "wb") as f:
             f.write(data)
 
     def load_manifest(self, cid: str) -> Optional[bytes]:
@@ -62,29 +53,23 @@ storage = LocalStorage(STORAGE_DIR)
 def fetch_from_peer(endpoint: str) -> Optional[bytes]:
     if not IPFS_PEER:
         return None
-
     url = IPFS_PEER.rstrip("/") + endpoint
     try:
-        logger.info("Запрашиваем у напарника: %s", url)
-        resp = requests.get(
-            url,
-            headers={"X-Peer-Request": "true"},
-            timeout=5,
-        )
+        logger.info("peer req: %s", url)
+        resp = requests.get(url, headers={"X-Peer-Request": "true"}, timeout=5)
         if resp.status_code == 200:
             return resp.content
     except requests.RequestException as err:
-        logger.warning("Не удалось связаться с напарником %s: %s", url, err)
+        logger.warning("peer err: %s", err)
     return None
 
 
 def replicate_to_peer(filename: str, content: bytes, expected_cid: str) -> bool:
     if not IPFS_PEER:
         return False
-
     url = IPFS_PEER.rstrip("/") + "/files"
     try:
-        logger.info("Реплицируем файл '%s' на %s", filename, url)
+        logger.info("replicate %s -> %s", filename, url)
         resp = requests.put(
             url,
             files={"file": (filename, content, "application/octet-stream")},
@@ -92,18 +77,14 @@ def replicate_to_peer(filename: str, content: bytes, expected_cid: str) -> bool:
             timeout=10,
         )
         if resp.status_code == 200:
-            peer_cid = resp.json().get("cid")
-            return peer_cid == expected_cid
+            return resp.json().get("cid") == expected_cid
     except requests.RequestException as err:
-        logger.warning("Ошибка репликации на %s: %s", url, err)
+        logger.warning("replicate err: %s", err)
     return False
 
 
 @app.put("/files")
-def upload_file(
-    file: UploadFile = File(...),
-    x_replication: str = Header(default=""),
-):
+def upload_file(file: UploadFile = File(...), x_replication: str = Header(default="")):
     content = file.file.read()
     chunks = split_into_chunks(content)
 
@@ -114,20 +95,10 @@ def upload_file(
         chunk_cids.append(cid)
 
     filename = file.filename if file.filename else "file"
-    manifest_cid, manifest_bytes, manifest = build_manifest(
-        chunk_cids=chunk_cids,
-        filename=filename,
-        size=len(content),
-    )
+    manifest_cid, manifest_bytes, manifest = build_manifest(chunk_cids, filename=filename, size=len(content))
     storage.save_manifest(manifest_cid, manifest_bytes)
 
-    logger.info(
-        "Загружен файл '%s' (%d байт), CID=%s, чанков=%d",
-        filename,
-        len(content),
-        manifest_cid,
-        len(chunk_cids),
-    )
+    logger.info("uploaded %s, size=%d, cid=%s", filename, len(content), manifest_cid)
 
     if IPFS_PEER and x_replication != "true":
         replicate_to_peer(filename, content, manifest_cid)
@@ -141,36 +112,26 @@ def upload_file(
 
 
 @app.get("/manifests/{cid}")
-def get_manifest(
-    cid: str,
-    x_peer_request: str = Header(default=""),
-):
+def get_manifest(cid: str, x_peer_request: str = Header(default="")):
     data = storage.load_manifest(cid)
     if data is None and x_peer_request != "true":
         data = fetch_from_peer(f"/manifests/{cid}")
         if data is not None:
             storage.save_manifest(cid, data)
-
     if data is None:
         raise HTTPException(status_code=404, detail="Manifest not found")
-
     return json.loads(data.decode("utf-8"))
 
 
 @app.get("/blocks/{cid}")
-def get_block(
-    cid: str,
-    x_peer_request: str = Header(default=""),
-):
+def get_block(cid: str, x_peer_request: str = Header(default="")):
     data = storage.load_block(cid)
     if data is None and x_peer_request != "true":
         data = fetch_from_peer(f"/blocks/{cid}")
         if data is not None:
             storage.save_block(cid, data)
-
     if data is None:
         raise HTTPException(status_code=404, detail="Block not found")
-
     return Response(content=data, media_type="application/octet-stream")
 
 
@@ -181,7 +142,6 @@ def download_file(cid: str):
         manifest_bytes = fetch_from_peer(f"/manifests/{cid}")
         if manifest_bytes is not None:
             storage.save_manifest(cid, manifest_bytes)
-
     if manifest_bytes is None:
         raise HTTPException(status_code=404, detail="Manifest not found")
 
@@ -194,7 +154,6 @@ def download_file(cid: str):
             block_data = fetch_from_peer(f"/blocks/{chunk_cid}")
             if block_data is not None:
                 storage.save_block(chunk_cid, block_data)
-
         if block_data is None:
             raise HTTPException(status_code=404, detail=f"Block {chunk_cid} not found")
         blocks[chunk_cid] = block_data

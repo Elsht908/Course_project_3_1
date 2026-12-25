@@ -17,7 +17,7 @@ def wait_for_node(url: str, timeout: int = 15):
         except requests.RequestException:
             pass
         time.sleep(0.5)
-    raise RuntimeError(f"Нода {url} не ответила за {timeout} сек")
+    raise RuntimeError(f"timeout waiting for {url}")
 
 
 def main():
@@ -34,15 +34,15 @@ def main():
         )
         resp.raise_for_status()
         cid = resp.json()["cid"]
-        print(f"[1/3] Файл загружен на node1, CID: {cid}")
+        print("uploaded:", cid)
 
         subprocess.run(["docker", "stop", "ipfs-node1"], check=True)
-        print("[2/3] Контейнер ipfs-node1 остановлен")
+        print("node1 stopped")
 
         resp2 = requests.get(f"{NODE2_URL}/files/{cid}", timeout=10)
         resp2.raise_for_status()
-        assert resp2.content == payload, "Содержимое файла не совпало!"
-        print("[3/3] УСПЕХ: файл скачан с node2 после остановки node1 и полностью совпал с оригиналом!")
+        assert resp2.content == payload, "content mismatch"
+        print("ok, file matches")
     finally:
         subprocess.run(["docker", "start", "ipfs-node1"], check=False)
 
