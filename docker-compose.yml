@@ -1,0 +1,37 @@
+services:
+  node1:
+    build: ./ipfs_node
+    container_name: ipfs-node1
+    environment:
+      - STORAGE_DIR=/data
+      - IPFS_PEER=http://node2:8000
+    ports:
+      - "8001:8000"
+    volumes:
+      - node1_data:/data
+
+  node2:
+    build: ./ipfs_node
+    container_name: ipfs-node2
+    environment:
+      - STORAGE_DIR=/data
+      - IPFS_PEER=http://node1:8000
+    ports:
+      - "8002:8000"
+    volumes:
+      - node2_data:/data
+
+  uploader:
+    build: ./uploader
+    container_name: ipfs-uploader
+    environment:
+      - IPFS_NODE_URL=http://node1:8000
+    ports:
+      - "8003:8000"
+    depends_on:
+      - node1
+      - node2
+
+volumes:
+  node1_data:
+  node2_data:
